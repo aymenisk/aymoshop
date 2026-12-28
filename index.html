@@ -1,19 +1,28 @@
 <!doctype html>
-<html lang="fr">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Aymo Shop — Mode masculine | Livraison 58 wilayas</title>
-    <meta name="description" content="Aymo Shop : vêtements pour homme. Qualité garantie, livraison partout en Algérie, paiement à la livraison." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Aymo Shop — ملابس رجالية | التوصيل لـ58 ولاية</title>
+    <meta name="description" content="Aymo Shop: ملابس رجالية بجودة مضمونة، التوصيل لكل الولايات والدفع عند الاستلام." />
     <meta name="theme-color" content="#0a0a0a" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta property="og:title" content="Aymo Shop — Mode masculine" />
     <meta property="og:description" content="Qualité garantie · Livraison partout · Meilleur prix" />
-    <meta property="og:image" content="/logo-512.webp" />
+    <meta property="og:image" content="./logo-512.webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var m = localStorage.getItem('aymo_mode');
+          if (!m) m = localStorage.getItem('aymo_mode_default') || 'auto';
+          if (m === 'auto') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          document.documentElement.dataset.mode = m;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
