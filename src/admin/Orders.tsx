@@ -3,6 +3,9 @@ import { supabase } from '../lib/supabase'
 import type { Order, OrderItem, OrderStatus, Wilaya } from '../lib/types'
 import { da, waLink } from '../lib/util'
 import { Modal, STATUSES, StatusPill, fmtDate, statusOf, useToast } from './ui'
+import { carrierOf, ship, type ShipAccount } from '../lib/carriers'
+import { CarrierLogo } from './Shipping'
+import type { Commune } from '../lib/types'
 
 const PAGE = 50
 
@@ -40,6 +43,18 @@ function csv(rows: Order[]) {
   URL.revokeObjectURL(a.href)
 }
 
+function useCarriers() {
+  const [list, setList] = useState<ShipAccount[]>([])
+  const [def, setDef] = useState('')
+  useEffect(() => {
+    supabase.rpc('admin_shipping_list').then(({ data }) => setList(((data as ShipAccount[]) || []).filter((a) => a.enabled)))
+    supabase.from('settings').select('default_carrier').eq('id', 1).single().then(({ data }) => setDef((data as { default_carrier: string | null } | null)?.default_carrier || ''))
+  }, [])
+  return { list, def }
+}
+
+type SendRes = { id: number; ok: boolean; tracking?: string; error?: string; warning?: string }
+
 export default function Orders() {
   const toast = useToast()
   const [f, setF] = useState({ q: '', from: '', to: '' })
@@ -53,6 +68,11 @@ export default function Orders() {
   const [open, setOpen] = useState<Order | null>(null)
   const [loading, setLoading] = useState(true)
   const [bulk, setBulk] = useState<OrderStatus | ''>('')
+  const carriers = useCarriers()
+  const [bulkCarrier, setBulkCarrier] = useState('')
+  const [sending, setSending] = useState(false)
+  const [report, setReport] = useState<SendRes[] | null>(null)
+  useEffect(() => { if (!bulkCarrier && carriers.list.length) setBulkCarrier(carriers.def && carriers.list.some((a) => a.carrier === carriers.def) ? carriers.def : carriers.list[0].carrier) }, [carriers, bulkCarrier])
 
   useEffect(() => { const t = setTimeout(() => setF((x) => ({ ...x, q })), 350); return () => clearTimeout(t) }, [q])
   useEffect(() => { setPage(0) }, [f, status])
@@ -81,6 +101,18 @@ export default function Orders() {
     if (error) return toast(error.message, 'err')
     toast(`تبدّلت ${sel.size} طلبية ← ${statusOf(bulk).label}`)
     setBulk(''); load()
+  }
+  async function bulkSend() {
+    if (!sel.size || !bulkCarrier) return
+    const c = carrierOf(bulkCarrier)
+    if (!confirm(`تبعث ${sel.size} طلبية لـ ${c?.name}؟`)) return
+    setSending(true)
+    const r = await ship<{ results: SendRes[] }>({ action: 'send', carrier: bulkCarrier, order_ids: [...sel] })
+    setSending(false)
+    if (!r.ok) return toast(r.error || 'مشكل', 'err')
+    const ok = r.results.filter((x) => x.ok).length
+    toast(`تبعثو ${ok} من ${r.results.length}`, ok === r.results.length ? undefined : 'err')
+    setReport(r.results); load()
   }
   async function exportCsv() {
     let qq = applyFilters(supabase.from('orders').select('*'), f)
@@ -121,6 +153,14 @@ export default function Orders() {
             {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
           <button className="b1" disabled={!bulk} onClick={applyBulk}>طبّق</button>
+          {carriers.list.length > 0 && (
+            <span className="bulk-ship">
+              <select value={bulkCarrier} onChange={(e) => setBulkCarrier(e.target.value)}>
+                {carriers.list.map((a) => <option key={a.carrier} value={a.carrier}>{carrierOf(a.carrier)?.name || a.carrier}</option>)}
+              </select>
+              <button className="b1 gold" disabled={sending} onClick={bulkSend}>{sending ? '… راهو يبعث' : '🚚 ابعث لشركة التوصيل'}</button>
+            </span>
+          )}
           <button className="b4" onClick={() => setSel(new Set())}>إلغاء</button>
         </div>
       )}
@@ -146,6 +186,8 @@ export default function Orders() {
                     <select className="st-sel" value={o.status} style={{ color: statusOf(o.status).color }} onChange={(e) => setOrderStatus(o, e.target.value as OrderStatus)}>
                       {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
+                    {o.tracking && <small className="trk" dir="ltr" title={carrierOf(o.carrier)?.name}>🚚 {o.tracking}</small>}
+                    {!o.tracking && o.ship_error && <small className="trk bad" title={o.ship_error}>⚠ ما تبعثش</small>}
                   </td>
                   <td className="small muted">{fmtDate(o.created_at)}</td>
                 </tr>
@@ -163,18 +205,59 @@ export default function Orders() {
           <button className="b4" disabled={(page + 1) * PAGE >= count} onClick={() => setPage(page + 1)}>التالية ←</button>
         </div>
       )}
-      {open && <OrderModal order={open} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load() }} />}
+      {report && (
+        <Modal title="نتيجة الإرسال" onClose={() => setReport(null)}>
+          <div className="ship-rep">
+            {report.map((x) => (
+              <div key={x.id} className={x.ok ? 'good' : 'bad'}>
+                <b dir="ltr">#{x.id}</b> {x.ok ? <>✔ <span dir="ltr">{x.tracking}</span>{x.warning && <small> — ⚠ {x.warning}</small>}</> : <>✖ {x.error}</>}
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {open && <OrderModal order={open} carriers={carriers} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load() }} onShipped={load} />}
     </>
   )
 }
 
-function OrderModal({ order, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: () => void }) {
+function OrderModal({ order, carriers, onClose, onSaved, onShipped }: { order: Order; carriers: ReturnType<typeof useCarriers>; onClose: () => void; onSaved: () => void; onShipped: () => void }) {
   const toast = useToast()
   const [o, setO] = useState<Order>(order)
   const [wilayas, setWilayas] = useState<Wilaya[]>([])
   const [busy, setBusy] = useState(false)
   useEffect(() => { supabase.from('wilayas').select('*').order('code').then(({ data }) => setWilayas((data as Wilaya[]) || [])) }, [])
+  const [communes, setCommunes] = useState<Commune[]>([])
+  useEffect(() => { supabase.from('communes').select('*').eq('wilaya_code', o.wilaya_code).order('name_fr').then(({ data }) => setCommunes((data as Commune[]) || [])) }, [o.wilaya_code])
   const set = <K extends keyof Order>(k: K, v: Order[K]) => setO((x) => ({ ...x, [k]: v }))
+  const [carrier, setCarrier] = useState('')
+  useEffect(() => { if (!carrier && carriers.list.length) setCarrier(carriers.def && carriers.list.some((a) => a.carrier === carriers.def) ? carriers.def : carriers.list[0].carrier) }, [carriers, carrier])
+  const [shipping, setShipping] = useState(false)
+  const dirty = JSON.stringify({ ...o, status: order.status }) !== JSON.stringify(order)
+  const cm = communes.find((c) => [c.name_ar, c.name_fr].some((n) => n.trim().toLowerCase() === o.commune.trim().toLowerCase()))
+  async function refresh() {
+    const { data } = await supabase.from('orders').select('*').eq('id', o.id).single()
+    if (data) setO(data as Order)
+  }
+  async function sendShip(force = false) {
+    if (dirty) return toast('احفظ التعديلات قبل ما تبعث', 'err')
+    if (!carrier) return
+    setShipping(true)
+    const r = await ship<{ results: SendRes[] }>({ action: 'send', carrier, order_ids: [o.id], force })
+    setShipping(false)
+    if (!r.ok) return toast(r.error || 'مشكل', 'err')
+    const x = r.results[0]
+    if (x?.ok) toast(`تبعث ✓ Tracking: ${x.tracking}`)
+    else toast(x?.error || 'ما تبعثش', 'err')
+    await refresh(); onShipped()
+  }
+  async function track() {
+    setShipping(true)
+    const r = await ship<{ status: string }>({ action: 'track', order_id: o.id })
+    setShipping(false)
+    if (!r.ok) return toast(r.error || 'مشكل', 'err')
+    toast(`الحالة: ${r.status || '—'}`); refresh()
+  }
   const setItem = (i: number, p: Partial<OrderItem>) => set('items', o.items.map((it, k) => (k === i ? { ...it, ...p } : it)))
   const subtotal = o.items.reduce((a, i) => a + i.qty * i.price, 0)
   const total = subtotal + (Number(o.shipping) || 0)
@@ -220,7 +303,10 @@ function OrderModal({ order, onClose, onSaved }: { order: Order; onClose: () => 
             {!wilayas.length && <option value={o.wilaya_code}>{o.wilaya_name}</option>}
           </select>
         </label>
-        <label className="f"><span>البلدية</span><input value={o.commune} onChange={(e) => set('commune', e.target.value)} /></label>
+        <label className="f"><span>البلدية {o.commune && (cm ? <small className="good" dir="ltr">✔ {cm.name_fr}</small> : <small className="bad">⚠ ما تعرفتش — اختارها من القائمة</small>)}</span>
+          <input list={`cm-${o.id}`} value={o.commune} onChange={(e) => set('commune', e.target.value)} />
+          <datalist id={`cm-${o.id}`}>{communes.map((c) => <option key={c.id} value={c.name_ar}>{c.name_fr}</option>)}</datalist>
+        </label>
         <label className="f"><span>التوصيل</span>
           <select value={o.delivery_type} onChange={(e) => set('delivery_type', e.target.value as 'home' | 'office')}>
             <option value="home">🏠 للدار</option><option value="office">🏢 للمكتب</option>
@@ -248,6 +334,33 @@ function OrderModal({ order, onClose, onSaved }: { order: Order; onClose: () => 
         <div><span>المنتجات</span><b>{da(subtotal)}</b></div>
         <div><span>التوصيل</span><input type="number" min={0} value={o.shipping} onChange={(e) => set('shipping', Number(e.target.value))} /></div>
         <div className="tot"><span>المجموع</span><b>{da(total)}</b></div>
+      </div>
+      <div className="shipbox">
+        <h4>🚚 شركة التوصيل</h4>
+        {o.tracking ? (
+          <div className="ship-on">
+            {carrierOf(o.carrier) && <CarrierLogo c={carrierOf(o.carrier)!} size="sm" />}
+            <div className="grow">
+              <b>{carrierOf(o.carrier)?.name || o.carrier}</b>
+              <div>Tracking: <b dir="ltr" className="copy" onClick={() => { navigator.clipboard.writeText(o.tracking!); toast('تنسخ ✓') }}>{o.tracking}</b></div>
+              <small className="muted">الحالة عندهم: {o.carrier_status || '—'}{o.shipped_at ? ` · ${new Date(o.shipped_at).toLocaleString('fr-DZ')}` : ''}</small>
+              {o.ship_error && <small className="bad">⚠ {o.ship_error}</small>}
+            </div>
+            <div className="col">
+              <button className="b3" disabled={shipping} onClick={track}>🔄 تحديث الحالة</button>
+              {o.label_url && <a className="b3" href={o.label_url} target="_blank" rel="noreferrer">🧾 البوليصة</a>}
+            </div>
+          </div>
+        ) : carriers.list.length ? (
+          <div className="ship-send">
+            <select value={carrier} onChange={(e) => setCarrier(e.target.value)}>
+              {carriers.list.map((a) => <option key={a.carrier} value={a.carrier}>{carrierOf(a.carrier)?.name || a.carrier}</option>)}
+            </select>
+            <button className="b1 gold" disabled={shipping} onClick={() => sendShip()}>{shipping ? '… راهو يبعث' : 'ابعث الطرد'}</button>
+            {o.ship_error && <p className="note bad">⚠ آخر محاولة: {o.ship_error}</p>}
+          </div>
+        ) : <p className="muted">ما ربطت حتى شركة. روح لـ <a href="#/admin/shipping">شركات التوصيل</a> باش تربط.</p>}
+        {o.tracking && <button className="linkish" disabled={shipping} onClick={() => { if (confirm('تعاود تبعثو؟ (يتخلق طرد جديد عندهم)')) sendShip(true) }}>عاود الإرسال</button>}
       </div>
       {o.customer_note && <p className="note">📝 ملاحظة الزبون: {o.customer_note}</p>}
       {o.extra && Object.keys(o.extra).length > 0 && (

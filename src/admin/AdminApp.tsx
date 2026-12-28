@@ -16,13 +16,15 @@ import SettingsPage from './SettingsPage'
 import Design from './Design'
 import CheckoutPage from './CheckoutPage'
 import Integrations from './Integrations'
+import Shipping from './Shipping'
 
 const NAV: [string, string, string][] = [
   ['', '📊', 'الرئيسية'],
   ['orders', '📦', 'الطلبات'],
   ['products', '👕', 'المنتجات'],
   ['categories', '🗂️', 'التصنيفات'],
-  ['delivery', '🚚', 'التوصيل'],
+  ['delivery', '💰', 'أسعار التوصيل'],
+  ['shipping', '🚚', 'شركات التوصيل'],
   ['pixels', '🎯', 'البيكسل'],
   ['checkout', '📝', 'فورم الطلب'],
   ['design', '🎨', 'التصميم'],
@@ -116,6 +118,7 @@ function Shell({ session }: { session: Session }) {
             <Route path="products/:id" element={<ProductEditor />} />
             <Route path="categories" element={<Categories />} />
             <Route path="delivery" element={<Delivery />} />
+            <Route path="shipping" element={<Shipping />} />
             <Route path="pixels" element={<Pixels />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="design" element={<Design />} />

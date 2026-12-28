@@ -88,6 +88,13 @@ export interface Order {
   event_id: string
   source: string | null
   user_agent: string | null
+  commune_fr: string | null
+  carrier: string | null
+  tracking: string | null
+  carrier_status: string | null
+  label_url: string | null
+  shipped_at: string | null
+  ship_error: string | null
 }
 
 export interface Pixel {
@@ -180,4 +187,7 @@ export interface Settings {
   theme: Partial<Theme>
   home: Partial<HomeConfig>
   checkout: Partial<CheckoutConfig>
+  default_carrier: string | null
 }
+
+export interface Commune { id: number; wilaya_code: number; name_fr: string; name_ar: string }

@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { checkoutOf } from '../lib/defaults'
 import { loadWilayas, useStore } from '../lib/store'
 import { orderSource, trackInitiateCheckout, type ContentInfo } from '../lib/pixels'
-import type { Product, Wilaya } from '../lib/types'
+import type { Commune, Product, Wilaya } from '../lib/types'
 import { contrast, da, normalizePhone, orderError, validPhone } from '../lib/util'
 
 export interface Line { product_id: number; variant_id: number | null; qty: number; label: string; price: number }
@@ -29,6 +29,16 @@ export default function OrderForm({ product, lines, subtotal, beforeFields, chec
   const started = useRef(false)
 
   useEffect(() => { loadWilayas().then(setWilayas) }, [])
+  const [communes, setCommunes] = useState<Commune[]>([])
+  useEffect(() => {
+    setCommunes([])
+    if (!f.wilaya) return
+    let live = true
+    supabase.from('communes').select('id,name_ar,name_fr').eq('wilaya_code', Number(f.wilaya)).order('name_ar')
+      .then(({ data }) => { if (live) setCommunes((data as Commune[]) || []) })
+    return () => { live = false }
+  }, [f.wilaya])
+  useEffect(() => { if (communes.length && f.commune && !communes.some((x) => x.name_ar === f.commune)) setF((s) => ({ ...s, commune: '' })) }, [communes])
   const w = wilayas.find((x) => String(x.code) === f.wilaya)
   const officeOn = !!settings?.office_delivery_enabled
   const homeOk = !!w && w.home_enabled && w.home_price != null
@@ -129,7 +139,16 @@ export default function OrderForm({ product, lines, subtotal, beforeFields, chec
         </select>
         {err.wilaya && <em>{err.wilaya}</em>}
       </label>
-      {c.fields.commune.mode !== 'hidden' && field('commune', 'text', c.fields.commune.mode === 'required', { maxLength: 80 })}
+      {c.fields.commune.mode !== 'hidden' && (communes.length ? (
+        <label className={'field' + (err.commune ? ' bad' : '')}>
+          <span>{c.labels.commune} {c.fields.commune.mode === 'required' ? <i>*</i> : <small>(اختياري)</small>}</span>
+          <select value={f.commune} onChange={(e) => set('commune', e.target.value)}>
+            <option value="">اختار البلدية</option>
+            {communes.map((x) => <option key={x.id} value={x.name_ar}>{x.name_ar} — {x.name_fr}</option>)}
+          </select>
+          {err.commune && <em>{err.commune}</em>}
+        </label>
+      ) : field('commune', 'text', c.fields.commune.mode === 'required', { maxLength: 80 }))}
       <div className="dtype">
         <button type="button" className={f.type === 'home' ? 'on' : ''} disabled={!!w && !homeOk} onClick={() => set('type', 'home')}>
           <span>🏠 للدار</span>
