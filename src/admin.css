@@ -260,3 +260,12 @@ small.good { color: #16a34a; } small.bad, .bad { color: #dc2626; }
 .ship-rep .good { color: #166534; } .ship-rep .bad { color: #991b1b; }
 [data-mode='dark'] .cbadge.ok { background: #14532d; color: #bbf7d0; } [data-mode='dark'] .cbadge.warn { background: #78350f; color: #fde68a; } [data-mode='dark'] .cbadge.off { background: #374151; color: #e5e7eb; }
 [data-mode='dark'] .note.good { background: #14532d; color: #bbf7d0; } [data-mode='dark'] .note.bad { background: #7f1d1d; color: #fecaca; }
+
+/* ── محرر صفحة الهبوط */
+.lp-blk { border: 1px solid var(--a-border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--a-bg); }
+.lp-blk-h { display: flex; align-items: center; gap: 6px; }
+.b4.sm { padding: 3px 9px; font-size: .85rem; }
+.lp-blk-img { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.lp-blk-img img { width: 120px; max-height: 160px; object-fit: cover; border-radius: 8px; border: 1px solid var(--a-border); }
+.lp-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
+.lp-add .upl { flex: 1 1 220px; }

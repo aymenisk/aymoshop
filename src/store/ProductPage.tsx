@@ -8,6 +8,7 @@ import type { Product } from '../lib/types'
 import { activeVariants, da, findVariant, inStock, offerTotal, unitPrice, variantAvailable } from '../lib/util'
 import { OptionPicker } from './Options'
 import OrderForm, { type Line } from './OrderForm'
+import { LandingView } from '../lib/landing'
 import { Grid } from './ProductCard'
 import Img from './Img'
 import { IconChevron } from './Icons'
@@ -223,6 +224,12 @@ export default function ProductPage() {
           </div>
         </div>
       </div>
+
+      {available && (p.landing?.length || 0) > 0 && (
+        <LandingView blocks={p.landing} buttonText={c.sticky_text || 'اطلب الآن'}
+          buttonStyle={c.button_color ? { background: c.button_color, borderColor: c.button_color, color: c.button_text_color || undefined } : undefined}
+          onOrder={() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+      )}
 
       {(related.data?.length || 0) > 0 && (
         <section className="sec">

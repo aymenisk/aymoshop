@@ -1,3 +1,4 @@
+import type { LandingBlock } from './landing'
 export type OptionDisplay = 'buttons' | 'swatch' | 'image' | 'select' | 'radio'
 export interface ProductOption {
   name: string
@@ -20,6 +21,7 @@ export interface Product {
   images: string[]
   options: ProductOption[]
   offers: Offer[]
+  landing: LandingBlock[]
   active: boolean
   featured: boolean
   track_stock: boolean

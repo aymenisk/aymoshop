@@ -2,7 +2,7 @@
 // Actions: test | send | track | hubs (admin) · logos (public, idempotent).
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-type Kind = 'yalidine' | 'ecotrack' | 'noest' | 'maystro' | 'zr' | 'procolis'
+type Kind = 'yalidine' | 'ecotrack' | 'noest' | 'maystro' | 'zr' | 'procolis' | 'zimou' | 'ecom'
 interface Carrier { kind: Kind; name: string; base?: string; logo?: string }
 
 export const CARRIERS: Record<string, Carrier> = {
@@ -12,6 +12,8 @@ export const CARRIERS: Record<string, Carrier> = {
   procolis: { kind: 'procolis', name: 'ZR Express (Procolis)', base: 'https://procolis.com/api_v1', logo: 'https://zrexpress.dz/logo/logo-dark.svg' },
   noest: { kind: 'noest', name: 'NOEST Express', base: 'https://app.noest-dz.com', logo: 'https://noest-dz.com/assets/img/logo_colors_new.png' },
   maystro: { kind: 'maystro', name: 'Maystro Delivery', base: 'https://backend.maystro-delivery.com/api', logo: 'https://maystro-delivery.com/img/Maystro-blue-extonly.svg' },
+  zimou: { kind: 'zimou', name: 'Zimou Express', base: 'https://zimou.express/api/v3', logo: 'https://zimou.express/storage/configuration_logo/G8HwF08LdNDMiKbG.png' },
+  ecom: { kind: 'ecom', name: 'E-com Delivery', base: 'https://ecom-dz.com/api_v2', logo: 'https://www.ecom-dz.com/EC/logo-full.svg' },
   dhd: { kind: 'ecotrack', name: 'DHD Livraison', base: 'https://platform.dhd-dz.com', logo: 'https://dhd-dz.com/assets/img/logo.png' },
   conexlog: { kind: 'ecotrack', name: 'Conexlog', base: 'https://app.conexlog-dz.com', logo: 'https://conexlog-dz.com/assets/img/logo.png' },
   worldexpress: { kind: 'ecotrack', name: 'World Express', base: 'https://world-express.ecotrack.dz' },
@@ -61,6 +63,7 @@ function errText(b: any): string {
   if (b == null) return ''
   if (typeof b === 'string') return b.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300)
   if (b.errors) return (Array.isArray(b.errors) ? b.errors.map((e: any) => e.description || e.message || JSON.stringify(e)).join(' · ') : JSON.stringify(b.errors)).slice(0, 300)
+  if (b.error && typeof b.error === 'object') return String(b.error.message || b.error.code || JSON.stringify(b.error)).slice(0, 300)
   return String(b.message || b.detail || b.error || JSON.stringify(b)).slice(0, 300)
 }
 
@@ -338,7 +341,86 @@ const pro = {
   },
 }
 
-const IMPL: Record<Kind, { test: Function; create: Function; track: Function }> = { yalidine: yal, ecotrack: eco, noest, maystro: may, zr, procolis: pro }
+// ───────────────────────── Zimou Express (zimou.express/api/v3)
+const zim = {
+  B: 'https://zimou.express/api/v3',
+  h: (a: Acct) => ({ Authorization: `Bearer ${a.credentials.token}` }),
+  async test(_c: Carrier, a: Acct) { need(a, 'token'); await http('GET', `${zim.B}/user`, { headers: zim.h(a) }); return 'متصل ✔' },
+  async create(_c: Carrier, a: Acct, o: OD): Promise<Result> {
+    need(a, 'token'); const H = zim.h(a)
+    const body: Record<string, unknown> = {
+      type: 'ecommerce', name: o.product.slice(0, 250), client_first_name: o.first, client_last_name: o.last,
+      client_phone: o.phone, address: o.address || o.commune, order_id: o.ref, price: o.total, free_delivery: true,
+      delivery_type: o.office ? 'Point relais' : String(a.options.home_type || 'Express'), wilaya: String(o.wilaya), commune: o.commune,
+      can_be_opened: !!a.options.can_open, quantity_items: o.qty,
+    }
+    if (o.note) body.observation = o.note
+    if (o.office) {
+      const r = await http('GET', `${zim.B}/store-stopdesks`, { headers: H, query: { 'filter[wilaya_id]': o.wilaya } })
+      const list: any[] = Array.isArray(r) ? r : r?.data || []
+      if (!list.length) throw new Fail('ما كاينش Point relais تاع Zimou في هاد الولاية')
+      const m = pick(list, [o.commune, o.communeAr], (x) => [x.commune_name, x.commune?.name, x.commune, x.name].filter((v) => typeof v === 'string')) || list[0]
+      body.office_id = m.office_id ?? m.id
+      const cn = m.commune_name || m.commune?.name
+      if (typeof cn === 'string') body.commune = cn
+    }
+    const r = await http('POST', `${zim.B}/packages`, { headers: H, json: body })
+    if (r && Number(r.error) === 1) throw new Fail(r.message || errText(r))
+    const d = r?.data || r
+    const t = d?.tracking_code || d?.id
+    if (!t) throw new Fail(errText(r))
+    return { tracking: String(t), label: d?.print_url || null, status: d?.status_name || null }
+  },
+  async track(_c: Carrier, a: Acct, t: string) {
+    const r = await http('GET', `${zim.B}/packages/status`, { headers: zim.h(a), query: { 'packages[]': t } })
+    const rows: any[] = Array.isArray(r?.data) ? r.data : Array.isArray(r) ? r : r?.data ? Object.values(r.data) : []
+    const d = rows.find((x) => x?.tracking_code === t) || rows[0]
+    return { status: d?.status_name || d?.status || null, label: d?.print_url || null }
+  },
+}
+
+// ───────────────────────── E-com Delivery (ecom-dz.com/api_v2)
+const ecm = {
+  B: 'https://ecom-dz.com/api_v2',
+  h: (a: Acct) => ({ 'X-API-Key': a.credentials.api_key, 'X-API-Token': a.credentials.api_token }),
+  async test(_c: Carrier, a: Acct) { need(a, 'api_key', 'api_token'); await http('GET', `${ecm.B}/wilayas`, { headers: ecm.h(a) }); return 'متصل ✔' },
+  async create(_c: Carrier, a: Acct, o: OD): Promise<Result> {
+    need(a, 'api_key', 'api_token'); const H = ecm.h(a)
+    const colis: Record<string, unknown> = {
+      nom_complet: o.name.slice(0, 60), mobile_1: o.phone, id_wilaya: o.wilaya, total: o.total, stopdesk: o.office ? 1 : 0,
+      article: o.product.slice(0, 250), quantite: 1, id_externe: o.ref.slice(0, 20),
+    }
+    if (o.address) colis.adresse = o.address.slice(0, 100)
+    if (o.note) colis.note_fournisseur = o.note.slice(0, 255)
+    if (a.options.auto_validate) colis.confirmee = 1
+    if (o.office) {
+      const r = await http('GET', `${ecm.B}/stopdesks`, { headers: H, query: { id_wilaya: o.wilaya } })
+      const list: any[] = (Array.isArray(r) ? r : r?.data || []).filter((d: any) => d && d.code_stopdesk != null)
+      if (!list.length) throw new Fail('ما كاينش Stop desk تاع E-com في هاد الولاية')
+      const m = pick(list, [o.commune, o.communeAr], (x) => [x.commune, x.nom_bureau].filter((v) => typeof v === 'string')) || list[0]
+      colis.code_stopdesk = String(m.code_stopdesk)
+    } else {
+      const r = await http('GET', `${ecm.B}/communes`, { headers: H, query: { id_wilaya: o.wilaya } })
+      const list: any[] = (Array.isArray(r) ? r : r?.data || []).filter((c: any) => c && c.livrable !== false)
+      const m = pick(list, [o.commune, o.communeAr], (x) => [x.commune, x.nom].filter((v) => typeof v === 'string'))
+      if (!m) throw new Fail(`البلدية "${o.commune}" ما يوصلوش ليها E-com ولا ما لقيناهاش`)
+      colis.commune = m.commune || m.nom
+    }
+    const r = await http('POST', `${ecm.B}/colis`, { headers: H, json: [colis] })
+    const line = Array.isArray(r?.resultats) ? r.resultats[0] : null
+    if (!line) throw new Fail(errText(r))
+    if (line.ok !== true) throw new Fail(line.erreur || line.code || 'E-com رفضو الطرد')
+    if (!line.tracking) throw new Fail(errText(r))
+    return { tracking: String(line.tracking), warning: a.options.auto_validate ? undefined : 'الطرد راهو "En Préparation" — أكدو من لوحة E-com ولا فعّل التأكيد الأوتوماتيكي' }
+  },
+  async track(_c: Carrier, a: Acct, t: string) {
+    const d = await http('GET', `${ecm.B}/colis/${encodeURIComponent(t)}`, { headers: ecm.h(a) })
+    const x = d?.data || d
+    return { status: [x?.situation, x?.etat_logistique].filter(Boolean).join(' · ') || null }
+  },
+}
+
+const IMPL: Record<Kind, { test: Function; create: Function; track: Function }> = { yalidine: yal, ecotrack: eco, noest, maystro: may, zr, procolis: pro, zimou: zim, ecom: ecm }
 
 // ───────────────────────── logos → Storage (media/carriers/<key>)
 async function syncLogos(svc: any, force: boolean) {
