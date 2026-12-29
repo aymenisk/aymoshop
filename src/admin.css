@@ -269,3 +269,4 @@ small.good { color: #16a34a; } small.bad, .bad { color: #dc2626; }
 .lp-blk-img img { width: 120px; max-height: 160px; object-fit: cover; border-radius: 8px; border: 1px solid var(--a-border); }
 .lp-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
 .lp-add .upl { flex: 1 1 220px; }
+.lp-pos { align-items: center; gap: 10px; }

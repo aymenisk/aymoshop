@@ -22,6 +22,7 @@ export interface Product {
   options: ProductOption[]
   offers: Offer[]
   landing: LandingBlock[]
+  landing_position: 'above' | 'below'
   active: boolean
   featured: boolean
   track_stock: boolean

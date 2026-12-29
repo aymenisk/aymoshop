@@ -9,7 +9,7 @@ import LandingEditor from './LandingEditor'
 type Row = Omit<Variant, 'id' | 'product_id'> & { id?: number; key: string }
 
 const EMPTY: Omit<Product, 'id' | 'created_at'> = {
-  title: '', slug: '', description: '', price: 0, compare_at_price: null, category_id: null, images: [], options: [], offers: [], landing: [],
+  title: '', slug: '', description: '', price: 0, compare_at_price: null, category_id: null, images: [], options: [], offers: [], landing: [], landing_position: 'below',
   active: true, featured: false, track_stock: false, stock: 0, sort: 0,
 }
 const PRESETS: ProductOption[] = [
@@ -155,7 +155,7 @@ export default function ProductEditor() {
     const body = {
       title: p.title.trim(), slug: slugify(p.slug || p.title), description: desc, price: Number(p.price) || 0,
       compare_at_price: p.compare_at_price ? Number(p.compare_at_price) : null, category_id: p.category_id || null, images: p.images || [],
-      options, offers, landing: (p.landing || []).filter((b) => b.type === 'button' || b.type === 'text' ? true : !!(b as { url?: string }).url), active: !!p.active, featured: !!p.featured, track_stock: !!p.track_stock, stock: Number(p.stock) || 0, sort: Number(p.sort) || 0,
+      options, offers, landing_position: p.landing_position === 'above' ? 'above' : 'below', landing: (p.landing || []).filter((b) => b.type === 'button' || b.type === 'text' ? true : !!(b as { url?: string }).url), active: !!p.active, featured: !!p.featured, track_stock: !!p.track_stock, stock: Number(p.stock) || 0, sort: Number(p.sort) || 0,
     }
     const res = isNew ? await supabase.from('products').insert(body).select().single() : await supabase.from('products').update(body).eq('id', id).select().single()
     if (res.error) { setSaving(false); return toast(res.error.message.includes('slug') ? 'الرابط (slug) مستعمل في منتج آخر' : res.error.message, 'err') }
@@ -234,7 +234,7 @@ export default function ProductEditor() {
             </details>
           </div>
 
-          <LandingEditor value={p.landing || []} onChange={(v) => set('landing', v)} />
+          <LandingEditor value={p.landing || []} onChange={(v) => set('landing', v)} position={p.landing_position || 'below'} onPosition={(v) => set('landing_position', v)} />
 
           <div className="box">
             <h3>المتغيرات (Variants)</h3>

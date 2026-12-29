@@ -189,9 +189,17 @@ export default function ProductPage() {
 
   const sale = p.compare_at_price && p.compare_at_price > shownUnit ? p.compare_at_price - shownUnit : 0
 
+  const landingAt = (where: 'above' | 'below') =>
+    available && (p.landing?.length || 0) > 0 && (p.landing_position === 'above' ? 'above' : 'below') === where && (
+      <LandingView blocks={p.landing} buttonText={c.sticky_text || 'اطلب الآن'} className={where === 'above' ? 'top' : ''}
+        buttonStyle={c.button_color ? { background: c.button_color, borderColor: c.button_color, color: c.button_text_color || undefined } : undefined}
+        onOrder={() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+    )
+
   return (
     <div className="wrap sec">
       <nav className="crumbs"><Link to="/">الرئيسية</Link><span>/</span><b>{p.title}</b></nav>
+      {landingAt('above')}
       <div className="pdp">
         <Gallery images={images} title={p.title} />
         <div className="pdp-info">
@@ -225,11 +233,7 @@ export default function ProductPage() {
         </div>
       </div>
 
-      {available && (p.landing?.length || 0) > 0 && (
-        <LandingView blocks={p.landing} buttonText={c.sticky_text || 'اطلب الآن'}
-          buttonStyle={c.button_color ? { background: c.button_color, borderColor: c.button_color, color: c.button_text_color || undefined } : undefined}
-          onOrder={() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
-      )}
+      {landingAt('below')}
 
       {(related.data?.length || 0) > 0 && (
         <section className="sec">

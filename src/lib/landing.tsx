@@ -12,12 +12,12 @@ export function youtubeId(url: string): string | null {
 }
 
 /** Rendu côté boutique : les blocs l'un sous l'autre, comme une landing page COD. */
-export function LandingView({ blocks, onOrder, buttonText, buttonStyle }: {
-  blocks: LandingBlock[]; onOrder: () => void; buttonText: string; buttonStyle?: CSSProperties
+export function LandingView({ blocks, onOrder, buttonText, buttonStyle, className = '' }: {
+  blocks: LandingBlock[]; onOrder: () => void; buttonText: string; buttonStyle?: CSSProperties; className?: string
 }) {
   if (!blocks?.length) return null
   return (
-    <section className="landing">
+    <section className={'landing ' + className}>
       {blocks.map((b, i) => {
         if (b.type === 'image' && b.url) {
           const img = <img src={b.url} alt="" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" />

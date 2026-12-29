@@ -4,7 +4,9 @@ import { Toggle, Uploader } from './ui'
 
 const LABEL: Record<LandingBlock['type'], string> = { image: '🖼 صورة', text: '✍️ نص', video: '🎬 فيديو', button: '🛒 زر الطلب' }
 
-export default function LandingEditor({ value, onChange }: { value: LandingBlock[]; onChange: (v: LandingBlock[]) => void }) {
+export default function LandingEditor({ value, onChange, position, onPosition }: {
+  value: LandingBlock[]; onChange: (v: LandingBlock[]) => void; position: 'above' | 'below'; onPosition: (v: 'above' | 'below') => void
+}) {
   const [vid, setVid] = useState('')
   const blocks = value || []
   const set = (i: number, p: Partial<LandingBlock>) => onChange(blocks.map((b, k) => (k === i ? ({ ...b, ...p } as LandingBlock) : b)))
@@ -19,9 +21,20 @@ export default function LandingEditor({ value, onChange }: { value: LandingBlock
     <div className="box">
       <h3>📄 صفحة الهبوط (Landing page) <small className="muted">{blocks.length ? `${blocks.length} بلوك` : ''}</small></h3>
       <p className="small muted">
-        هادي تبان تحت فورم الطلب في صفحة المنتج، كيما الصفحات تاع الإعلانات: صور طويلة (ولا GIF)، نصوص، فيديو، وأزرار «اطلب الآن» يطلعو الزبون للفورم.
+        هادي تبان في صفحة المنتج، كيما الصفحات تاع الإعلانات: صور طويلة (ولا GIF)، نصوص، فيديو، وأزرار «اطلب الآن» يطلعو الزبون للفورم.
         تقدر ترتبهم بالأسهم.
       </p>
+
+      <div className="row wrap lp-pos">
+        <b className="small">وين تبان؟</b>
+        <div className="seg">
+          <button type="button" className={position === 'above' ? 'on' : ''} onClick={() => onPosition('above')}>⬆ فوق الفورم</button>
+          <button type="button" className={position !== 'above' ? 'on' : ''} onClick={() => onPosition('below')}>⬇ تحت الفورم</button>
+        </div>
+        <small className="muted">{position === 'above'
+          ? 'الزبون يشوف صفحة الهبوط هي اللولة، ومن بعد الصور والفورم.'
+          : 'الزبون يشوف الصور والفورم هوما اللولين، وصفحة الهبوط تحتهم.'}</small>
+      </div>
 
       {blocks.map((b, i) => (
         <div key={i} className="lp-blk">

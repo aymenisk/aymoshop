@@ -245,3 +245,4 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
 .lp-cta .btn { width: 100%; max-width: 420px; padding: 14px; font-size: 1.1rem; animation: lp-pulse 2s infinite; }
 @keyframes lp-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .lp-cta .btn { animation: none; } }
+.landing.top { margin: 0 auto 24px; }
